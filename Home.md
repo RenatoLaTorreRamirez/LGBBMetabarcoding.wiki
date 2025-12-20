@@ -21,13 +21,13 @@ do
   samtools view -@ 4 -O fastq -d dx:0 0-Basecall/duplex/$barcode.duplex.bam | pigz -9 > 0-Basecall/duplex/$barcode.simplex.fastq.gz
 done
 ```
-##Primer trimming
+## Primer trimming
 Do the following for each sample. Can be done iterating through a sample list, for example.
 Modify the linked adapters to forward...reverseRevComp or reverse...forwardsRevComp. Also, overlap to 50% the primer length. Min and max lengths should be +- 50 to 100 bp the expected amplicon length.
 ```
 cutadapt --adapter "ATCACRACCATCATYAAYATRAARCC;min_overlap=13...TGRTTYTTYGGCCACCCAGAAGTCTA;min_overlap=13" --error-rate 0.1 --revcom --action trim --minimum-length 100 --maximum-length 500 --cores 10 --untrimmed-output untrimmed.fastq --output trimmed.fastq --info-file trimming.info.txt reads.fastq
 ```
-##Quality control
+## Quality control
 Do the following for each sample. Can be done iterating through a sample list, for example.
 ```
 NanoPlot
@@ -35,7 +35,7 @@ seqkit stats --all trimmed.fastq > trimmed.stats
 seqkit seq --min-qual 9 trimmed.fastq > trimmed_q9.fastq
 seqkit stats --all > trimmed_q9.stats
 ```
-##Merge samples
+## Merge samples
 ```
 cat *.fastq > Merged_trimmed_q9.fastq
 NanoPlot
@@ -43,12 +43,12 @@ seqkit stats --all Merged_trimmed_q9.fastq
 seqkit rmdup Merged_trimmed_q9.fastq > Merged_trimmed_q9_dedup.fastq
 seqkit stats --all Merged_trimmed_q9_dedup.fastq
 ```
-##Cluster reads from all samples
+## Cluster reads from all samples
 ```
 vsearch --cluster_fast Merged_trimmed_q9_dedup.fastq --id 0.9 --strand both --threads 20 --clusters COIvsearch/cluster --centroids COIcluster_vsearch_centroids.fasta
 Remove singletons...
 ```
-##Get centroids and the rest of samples for all clusters
+## Get centroids and the rest of samples for all clusters
 ```
 for i in COIvsearch/cluster*; do seqkit range -r 2:-1 $i -w 0 -o COIvsearch/nocentroid_${i}_nocentroid.fasta; done
 
@@ -58,7 +58,7 @@ for i in COIvsearch/cluster*; do seqkit shuffle -s 999 $i 2>/dev/null | seqkit h
 
 find COIvsearch/nocentroid_vsearch/ -type f -name "cluster*_nocentroid_subreads.fasta" | xargs -n1 basename | cut -d'_' -f2 > COIvsearch_clusternames.txt
 ```
-##Medaka polishing
+## Medaka polishing
 ```
 while read name
 do
