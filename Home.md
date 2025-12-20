@@ -1,5 +1,5 @@
 Welcome to the LGBBMetabarcoding wiki!
-### Duplex basecalling
+## Duplex basecalling
 For multiplex kits, first sort by barcode by basecalling simplex reads.
 ```
 raw_files="/path/to/pod5"
@@ -21,38 +21,48 @@ do
   samtools view -@ 4 -O fastq -d dx:0 0-Basecall/duplex/$barcode.duplex.bam | pigz -9 > 0-Basecall/duplex/$barcode.simplex.fastq.gz
 done
 ```
-Convert bam files to fastq
+##Primer trimming
+Do the following for each sample. Can be done iterating through a sample list, for example.
+Modify the linked adapters to forward...reverseRevComp or reverse...forwardsRevComp. Also, overlap to 50% the primer length. Min and max lengths should be +- 50 to 100 bp the expected amplicon length.
 ```
-bedtools bamtofastq -i ${date}_${raw_files_pod5%.pod5}_sorted.bam -fq ${date}_${raw_files_pod5%.pod5}_sorted.fastq
+cutadapt --adapter "ATCACRACCATCATYAAYATRAARCC;min_overlap=13...TGRTTYTTYGGCCACCCAGAAGTCTA;min_overlap=13" --error-rate 0.1 --revcom --action trim --minimum-length 100 --maximum-length 500 --cores 10 --untrimmed-output untrimmed.fastq --output trimmed.fastq --info-file trimming.info.txt reads.fastq
 ```
-### Step 2: Quality control
+##Quality control
 Do the following for each sample. Can be done iterating through a sample list, for example.
 ```
-ls *.fastq | sed 's/.fastq//' > sample_list.txt
-while read sample; do some_command ${sample}.fastq > ${sample}_processed.fastq; done < sample_list.txt
+NanoPlot
+seqkit stats --all trimmed.fastq > trimmed.stats
+seqkit seq --min-qual 9 trimmed.fastq > trimmed_q9.fastq
+seqkit stats --all > trimmed_q9.stats
 ```
-Get statistics before anything:
+##Merge samples
 ```
-seqkit stats --all --tabular *.fastq > ${date}_stats_all.txt
+cat *.fastq > Merged_trimmed_q9.fastq
+NanoPlot
+seqkit stats --all Merged_trimmed_q9.fastq
+seqkit rmdup Merged_trimmed_q9.fastq > Merged_trimmed_q9_dedup.fastq
+seqkit stats --all Merged_trimmed_q9_dedup.fastq
 ```
-Remove duplicates (by name first, reads duplicated for some reason), and then by sequence (exact clones).
+##Cluster reads from all samples
 ```
-seqkit rmdup --by-name $sample.fastq > ${sample}_rmdup.fastq
-seqkit rmdup --by-seq ${sample}_rmdup.fastq -d ${sample}_duplicate_seqs.fastq -D ${sample}_duplicate_counts.txt -o ${sample}_rmdup2.fastq
+vsearch --cluster_fast Merged_trimmed_q9_dedup.fastq --id 0.9 --strand both --threads 20 --clusters COIvsearch/cluster --centroids COIcluster_vsearch_centroids.fasta
+Remove singletons...
 ```
-Get statistics after deduplication:
+##Get centroids and the rest of samples for all clusters
 ```
-seqkit stats --all --tabular *_rmdup2.fastq > ${date}_stats_rmdup.txt
+for i in COIvsearch/cluster*; do seqkit range -r 2:-1 $i -w 0 -o COIvsearch/nocentroid_${i}_nocentroid.fasta; done
+
+for i in COIvsearch/cluster*; do seqkit range -r 1:1 $i -w 0 -o COIvsearch/centroid_${i}_centroid.fasta; done
+
+for i in COIvsearch/cluster*; do seqkit shuffle -s 999 $i 2>/dev/null | seqkit head -n 500 -w 0 -o COIvsearch/subreads_${i}_subreads.fasta; done
+
+find COIvsearch/nocentroid_vsearch/ -type f -name "cluster*_nocentroid_subreads.fasta" | xargs -n1 basename | cut -d'_' -f2 > COIvsearch_clusternames.txt
 ```
-Remove very short (length < 100) and poor-quality (q < 7) reads.
+##Medaka polishing
 ```
-seqkit seq -m 100 -Q7 ${sample}_rmdup2.fastq > ${sample}_rmdup2_l100_q7.fastq
-```
-Get statistics after quality control:
-```
-seqkit stats --all --tabular *_rmdup2_l100_q7.fastq > ${date}_stats_rmdup_l100_q7.txt
-```
-Change lecture names for easier downstream interpretation.
-```
-seqkit fx2tab ${sample}_rmdup2_l100_q7.fastq | awk -v sample}="$sample" '{print sample "_" NR "\t" $0}' | cut -f1,3,4 | seqkit tab2fx > ${sample}_rmdup2_l100_q7_names.fastq
+while read name
+do
+  echo "medaka_consensus -d COIvsearch/centroid_vsearch/${name}_centroid.fasta -i COIvsearch/nocentroid_vsearch/${name}_nocentroid_subreads.fasta -b 100 -t 2 -m r1041_e82_400bps_hac_v5.2.0 -o COIvsearch/centroid_vsearch/${name}_centroid_medaka.fasta"; done < cluster_names.txt > medaka_commands.txt
+
+parallel --jobs=18 --bar < medaka_commands.txt
 ```
