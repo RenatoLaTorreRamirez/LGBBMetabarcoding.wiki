@@ -51,6 +51,8 @@ vsearch --cluster_fast Merged_trimmed_q9_dedup.fastq --id 0.9 --strand both --th
 
 for file in vsearch/vsearch*; do a=$(echo $file | cut -d'/' -f2); b=$(head -n1 $file | sed 's/>//'); c=$(grep -c ">" $file); printf "$a\t$b\t$c\n"; done | tee vsearch_clustdata.txt
 
+sort -k3,3 -rn vsearch_clustdata.txt > vsearch_clustdata_sort.txt
+
 Remove singletons...
 ```
 ## Get centroids and the rest of samples for all clusters
@@ -70,4 +72,16 @@ do
   echo "medaka_consensus -d COIvsearch/centroid_vsearch/${name}_centroid.fasta -i COIvsearch/nocentroid_vsearch/${name}_nocentroid_subreads.fasta -b 100 -t 2 -m r1041_e82_400bps_hac_v5.2.0 -o COIvsearch/centroid_vsearch/${name}_centroid_medaka.fasta"; done < cluster_names.txt > medaka_commands.txt
 
 parallel --jobs=18 --bar < medaka_commands.txt
+```
+## Chimera detection
+```
+while read line
+do
+  file=$(echo $line | cut -d' ' -f1)
+  seqname=$(echo $line | cut -d' ' -f2)
+  clustsize=$(echo $line | cut -d' ' -f3)
+  sed "s/$seqname/$seqname;size=$clustsize/" vsearch/centroid_vsearch/${file}_centroid_medaka.fasta/consensus.fasta
+done < vsearch_clustdata_sort.txt | tee medaka_consensus_sortsize.fasta
+
+vsearch --uchime_denovo medaka_consensus_sortsize.fasta --nonchimeras medaka_consensus_sortsize_nochimera.fasta
 ```
