@@ -46,6 +46,9 @@ seqkit stats --all Merged_trimmed_q9_dedup.fastq
 ## Cluster reads from all samples
 ```
 vsearch --cluster_fast Merged_trimmed_q9_dedup.fastq --id 0.9 --strand both --threads 20 --clusters COIvsearch/cluster --centroids COIcluster_vsearch_centroids.fasta
+
+for file in vsearch/vsearch*; do a=$(echo $file | cut -d'/' -f2); b=$(head -n1 $file | sed 's/>//'); c=$(grep -c ">" $file); printf "$a\t$b\t$c\n"; done | tee vsearch_clustdata.txt
+
 Remove singletons...
 ```
 ## Get centroids and the rest of samples for all clusters
