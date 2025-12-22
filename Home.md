@@ -25,9 +25,8 @@ done
 Do the following for each sample. Can be done iterating through a sample list, for example.
 Modify the linked adapters to forward...reverseRevComp or reverse...forwardsRevComp. Also, overlap to 50% the primer length. Min and max lengths should be +- 50 to 100 bp the expected amplicon length. Overlap for 16S = 6
 ```
-cutadapt --adapter "ATCACRACCATCATYAAYATRAARCC;min_overlap=7...TGRTTYTTYGGCCACCCAGAAGTCTA;min_overlap=7" --error-rate 0.1 --times 2--action trim --minimum-length 100 --maximum-length 500 --cores 10 --output trimmed1.fastq --info-file trimmed1.info reads.fastq
+cutadapt --adapter "ATCACRACCATCATYAAYATRAARCC;min_overlap=7...TGRTTYTTYGGCCACCCAGAAGTCTA;min_overlap=7" --error-rate 0.1 --times 2 --revcom --action trim --minimum-length 100 --maximum-length 500 --cores 10 --output trim.fastq --untrimmed-output untrim.fastq --info-file trim.info reads.fastq > trim.log
 
-cutadapt --adapter "GGYTTYATRTTRATGATGGTYGTGAT;min_overlap=7...TAGACTTCTGGGTGGCCRAARAAYCA;min_overlap=7" --error-rate 0.1 --revcom --times 2--action trim --minimum-length 100 --maximum-length 500 --cores 10 --untrimmed-output untrimmed2.fastq --output trimmed2.fastq --info-file trimmed2.info trimmed1.fastq
 ```
 ## Quality control
 Do the following for each sample. Can be done iterating through a sample list, for example.
