@@ -16,7 +16,7 @@ do
   samtools view -h 0-Basecall/demux/$file | cut -f1 | grep -v "@" > 0-Basecall/pod5/$barcode.readids
   pod5 filter --recursive $raw_files -i 0-Basecall/pod5/$barcode.readids --threads 4 --missing-ok --duplicate-ok --force-overwrite --output 0-Basecall/pod5/$barcode.pod5
   dorado duplex sup --device cuda:0 0-Basecall/pod5/$barcode.pod5 > 0-Basecall/duplex/$barcode.untrimmed.bam
-  dorado trim --threads 4 --sequencing kit $seq_kit > 0-Basecall/duplex/$barcode.duplex.bam
+  dorado trim --threads 4 --sequencing-kit $seq_kit 0-Basecall/duplex/$barcode.untrimmed.bam > 0-Basecall/duplex/$barcode.duplex.bam
   samtools view -@ 4 -O fastq -d dx:1 0-Basecall/duplex/$barcode.duplex.bam | pigz -9 > 0-Basecall/duplex/$barcode.duplex.fastq.gz
   samtools view -@ 4 -O fastq -d dx:0 0-Basecall/duplex/$barcode.duplex.bam | pigz -9 > 0-Basecall/duplex/$barcode.simplex.fastq.gz
 done
