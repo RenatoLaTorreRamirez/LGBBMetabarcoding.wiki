@@ -56,6 +56,8 @@ Notes:
 * Overlap ≈ 50% primer length.
 * Length filters should be ±50-100bp from expected amplicon.
 ```
+zcat barcodeXX.duplex.fastq.gz barcodeXX.simplex.fastq.gz > barcodeXX.fastq
+
 cutadapt --adapter "ATCACRACCATCATYAAYATRAARCC;min_overlap=7...TGRTTYTTYGGCCACCCAGAAGTCTA;min_overlap=7" --error-rate 0.1 --times 2 --revcom --action trim --minimum-length 100 --maximum-length 500 --cores 10 --output barcodeXX.trim.fastq --untrimmed-output barcodeXX.untrim.fastq --info-file barcodeXX.trim.info barcodeXX.fastq > barcodeXX.trim.log
 ```
 ## Quality control and merge
