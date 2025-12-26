@@ -158,22 +158,42 @@ basta create_db COInr_Vert_seqid2taxid.map.tab COInr_Vert_seqid2taxid_mapping.db
 
 # Run BASTA
 basta sequence -l 150 -i 90 -b True -p 90 clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6 clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta COInr_Vert_seqid2taxid
-
+```
+## Cluster barcode counts and taxonomic summary
+Extract the centroid name, count reads per barcode in each cluster, and attach taxonomic classification to barcode counts.
+```
 while read line
-  do a=$(sed -n '1s/^>//p' clusters99_centroids/$line.centroid.fasta)
+do
+  # Extract centroid header (cluster ID)
+  a=$(sed -n '1s/^>//p' clusters99_centroids/$line.centroid.fasta)
+
+  # Count reads per barcode in the cluster
   grep ">" clusters99/$line | sed 's/>//' | cut -d'_' -f1 | sort | uniq -c | sort -rn | tr -s ' ' | sed 's/ //' | awk -F" " '{print $2 "\t" $1}' > $line.temp
+
+  # Ensure all samples are present and transpose table
   cut -f1 $line.temp | grep -v -f - sample_names.txt | cat - $line.temp | sort -k1,1 | cut -f2 | sed "1 i $a" | csvtk -t transpose
+
+  # Cleanup
   rm $line.temp
 done < <(cut -f1 clusters99_data_nosingle_sort.txt) > clusters99_data_nosingle_sort_barcodecounts.txt
 
 while read line
-  do barcode=$(echo $line | cut -d' ' -f2)
+do
+  # Extract barcode name
+  barcode=$(echo $line | cut -d' ' -f2)
+
+  # Find matching taxonomy
   match=$(grep -w $barcode clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta)
+
+  # Print combined result
   printf "$line\t$match\n"
 done < 4-cluster/clusters99_data_nosingle_sort_counts.txt > clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta.counts
 
 while read line
 do
+  # Sum counts across samples for this taxon
   a=$(grep -w $line clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta.counts2 | cut -f3-33 | numsum -c)
+
+  # Output summed counts with taxon name
   printf "$a\t$line\n"; done < <(clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta | cut -f2 | sort | uniq) > clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta.counts.taxa
 ```
