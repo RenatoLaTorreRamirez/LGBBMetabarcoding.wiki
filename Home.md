@@ -113,6 +113,7 @@ while read line
 do
   nseqs=$(grep -c ">" clusters99/$line)
   let nseqs=nseqs/2+1
+
   seqkit range -r $nseqs:$nseqs clusters99/$line -w 0 | awk '{if ($0 ~ /^>/) {print $0} else {print toupper($0)}}' > clusters99_centroids/$line.centroid.fasta
 done < <(cut -f1 clusters99_data_nosingle_sort.txt)
 
@@ -141,6 +142,7 @@ do
   file=$(echo $line | cut -d' ' -f1)
   seqname=$(echo $line | cut -d' ' -f2)
   clustsize=$(echo $line | cut -d' ' -f3)
+
   sed "s/$seqname/$seqname;size=$clustsize/" vsearch/centroid_vsearch/${file}_centroid_medaka.fasta/consensus.fasta
 done < vsearch_clustdata_sort.txt > medaka_consensus_sortsize.fasta
 
