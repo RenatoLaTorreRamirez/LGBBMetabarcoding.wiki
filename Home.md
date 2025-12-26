@@ -197,5 +197,6 @@ do
   a=$(grep -w $line clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta.counts2 | cut -f3-33 | numsum -c)
 
   # Output summed counts with taxon name
-  printf "$a\t$line\n"; done < <(clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta | cut -f2 | sort | uniq) > clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta.counts.taxa
+  printf "$a\t$line\n"
+done < <(clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta | cut -f2 | sort | uniq) > clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta.counts.taxa
 ```
