@@ -139,12 +139,13 @@ parallel --jobs=10 --bar < medaka_commands.txt # Aprox 45 cores
 # Add cluster size to FASTA headers
 while read line
 do
-  file=$(echo $line | cut -d' ' -f1)
-  seqname=$(echo $line | cut -d' ' -f2)
+  clust=$(echo $line | cut -d' ' -f1)
+  file=$(echo clusters99_medaka/$clust/consensus.fasta)
+  seqname=$(head -n1 $file | sed 's/>//')
   clustsize=$(echo $line | cut -d' ' -f3)
 
-  sed "s/$seqname/$seqname;size=$clustsize/" vsearch/centroid_vsearch/${file}_centroid_medaka.fasta/consensus.fasta
-done < vsearch_clustdata_sort.txt > medaka_consensus_sortsize.fasta
+  sed "s/$seqname/$seqname;size=$clustsize/" $file
+done < clusters99_data_nosingle_sort.txt > clusters99_medaka_consensus_sortsize.fasta
 
 # Chimera removal
 vsearch --uchime_denovo medaka_consensus_sortsize.fasta --nonchimeras medaka_consensus_sortsize_nochimera.fasta
