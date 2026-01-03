@@ -203,3 +203,37 @@ do
   printf "$a\t$line\n"
 done < <(clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta | cut -f2 | sort | uniq) > clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta.counts.taxa
 ```
+## For singleton
+```
+for file in $(ls clusters99_singletons/)
+do
+  cat clusters99_singletons/$file >> clusters99_singletons.fasta
+done
+
+blastn -query clusters99_singletons.fasta -db COInr_Vert_blast -out clusters99_singletons.fasta_COInr_Vert_blast_0070_10aln.blastn6 -perc_identity 70 -outfmt 6 -num_threads 10 -max_hsps 10 -num_alignments 10
+
+basta sequence -l 150 -i 90 -b True -p 90 clusters99_singletons.fasta_COInr_Vert_blast_0070_10aln.blastn6 clusters99_singletons.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta COInr_Vert_seqid2taxid
+
+for file in $(ls 4-cluster/clusters99_singletons/)
+do
+ a=$(sed -n '1s/^>//p' 4-cluster/clusters99_singletons/$file)
+ echo $a | cut -d'_' -f1 | grep -v -f - sample.names.txt | sed "1 i $a" | sort -k1,1 | sed "1 i $file\n$a" | csvtk -t transpose
+done < <(grep ">" clusters99_singletons.fasta | sed 's/>//') > clusters99_singletons_barcodecounts.txt
+
+while read line
+do
+  barcode=$(echo $line | cut -d' ' -f2)
+
+  match=$(grep -w $barcode clusters99_singletons.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta)
+
+  printf "$line\t$match\n"
+done < 4-cluster/clusters99_singletons_barcodecounts.txt > clusters99_singletons.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta.counts
+
+while read line
+do
+  a=$(grep -w $line clusters99_singletons.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta.counts2 | cut -f3-33 | numsum -c)
+
+  printf "$a\t$line\n"
+done < <(clusters99_singletons.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta | cut -f2 | sort | uniq) > clusters99_singletons.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta.counts.taxa
+
+```
