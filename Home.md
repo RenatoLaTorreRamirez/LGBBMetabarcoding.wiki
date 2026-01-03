@@ -176,7 +176,7 @@ do
   grep ">" clusters99/$line | sed 's/>//' | cut -d'_' -f1 | sort | uniq -c | sort -rn | tr -s ' ' | sed 's/ //' | awk -F" " '{print $2 "\t" $1}' > $line.temp
 
   # Ensure all samples are present and transpose table
-  cut -f1 $line.temp | grep -v -f - sample_names.txt | cat - $line.temp | sort -k1,1 | cut -f2 | sed "1 i $a" | csvtk -t transpose
+  cut -f1 $line.temp | grep -v -f - sample_names.txt | cat - $line.temp | sort -k1,1 | cut -f2 | sed "1 i $line\n$a" | csvtk -t transpose
 
   # Cleanup
   rm $line.temp
