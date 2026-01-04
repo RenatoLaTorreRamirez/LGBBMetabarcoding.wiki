@@ -218,7 +218,7 @@ for file in $(ls 4-cluster/clusters99_singletons/)
 do
  a=$(sed -n '1s/^>//p' 4-cluster/clusters99_singletons/$file)
  b=$(echo $a | cut -d'_' -f1)
- echo $b | grep -v -f - sample.names.txt | sed "1 i $b" | sort -k1,1 | sed "1 i $file\n$b" | csvtk -t transpose
+ echo $b | grep -v -f - sample.names.txt | sed "1 i $b" | sort -k1,1 | csvtk -t transpose | sed "s/^/$file\t$a\t/"
 done < <(grep ">" clusters99_singletons.fasta | sed 's/>//') > clusters99_singletons_barcodecounts.txt
 
 while read line
