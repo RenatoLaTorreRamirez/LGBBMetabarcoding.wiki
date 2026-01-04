@@ -217,7 +217,8 @@ basta sequence -l 150 -i 90 -b True -p 90 clusters99_singletons.fasta_COInr_Vert
 for file in $(ls 4-cluster/clusters99_singletons/)
 do
  a=$(sed -n '1s/^>//p' 4-cluster/clusters99_singletons/$file)
- echo $a | cut -d'_' -f1 | grep -v -f - sample.names.txt | sed "1 i $a" | sort -k1,1 | sed "1 i $file\n$a" | csvtk -t transpose
+ b=$(echo $a | cut -d'_' -f1)
+ echo $b | grep -v -f - sample.names.txt | sed "1 i $b" | sort -k1,1 | sed "1 i $file\n$b" | csvtk -t transpose
 done < <(grep ">" clusters99_singletons.fasta | sed 's/>//') > clusters99_singletons_barcodecounts.txt
 
 while read line
