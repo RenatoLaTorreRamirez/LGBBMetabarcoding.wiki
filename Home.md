@@ -214,11 +214,11 @@ blastn -query clusters99_singletons.fasta -db COInr_Vert_blast -out clusters99_s
 
 basta sequence -l 150 -i 90 -b True -p 90 clusters99_singletons.fasta_COInr_Vert_blast_0070_10aln.blastn6 clusters99_singletons.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta COInr_Vert_seqid2taxid
 
-for file in $(ls 4-cluster/clusters99_singletons/)
+for file in $(ls clusters99_singletons/)
 do
- a=$(sed -n '1s/^>//p' 4-cluster/clusters99_singletons/$file)
+ a=$(sed -n '1s/^>//p' clusters99_singletons/$file)
  b=$(echo $a | cut -d'_' -f1)
- echo $b | grep -v -f - sample.names.txt | sed "1 i $b" | sort -k1,1 | csvtk -t transpose | sed "s/^/$file\t$a\t/"
+ echo $b | grep -v -f - ../sample_names.txt | sed "1 i $b" | sort -k1,1 | csvtk -t transpose | sed "s/^/$file\t$a\t/"
 done < <(grep ">" clusters99_singletons.fasta | sed 's/>//') > clusters99_singletons_barcodecounts.txt
 
 while read line
