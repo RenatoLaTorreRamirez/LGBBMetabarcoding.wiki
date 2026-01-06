@@ -48,6 +48,15 @@ do
   samtools view -@ 4 -O fastq -d dx:0 0-Basecall/duplex/$barcode.duplex.bam | pigz -9 > 0-Basecall/duplex/$barcode.simplex.fastq.gz
 done
 ```
+## Mapping DNA Control Strand (if used)
+```
+zcat 0-Basecall/duplex/barcodeXX.duplex.fastq.gz 0-Basecall/duplex/barcodeXX.simplex.fastq.gz > 1-Mapping/barcodeXX.fastq
+
+minimap2 -ax map-ont ONT_DCS.fasta 1-Mapping/barcodeXX.fastq > 1-Mapping/barcodeXX.sam
+
+avg_depth=$(samtools sort -@ 4 -O sam 1-Mapping/barcodeXX.sam | samtools depth - | awk '{s+=$3}END{print s/NR}')
+printf "barcodeXX\t$avg_depth\n" >> 1-Mapping/DCS_avg_depths.txt
+```
 ## Primer trimming
 Run per sample (can be looped over a sample list.)  
 
@@ -56,15 +65,15 @@ Notes:
 * Overlap ≈ 50% primer length.
 * Length filters should be ±50-100bp from expected amplicon.
 ```
-zcat barcodeXX.duplex.fastq.gz barcodeXX.simplex.fastq.gz > barcodeXX.fastq
-
-cutadapt --adapter "ATCACRACCATCATYAAYATRAARCC;min_overlap=7...TGRTTYTTYGGCCACCCAGAAGTCTA;min_overlap=7" --error-rate 0.1 --times 2 --revcom --action trim --minimum-length 100 --maximum-length 500 --cores 10 --output barcodeXX.trim.fastq --untrimmed-output barcodeXX.untrim.fastq --info-file barcodeXX.trim.info barcodeXX.fastq > barcodeXX.trim.log
+cd 2-Trimming
+cutadapt --adapter "ATCACRACCATCATYAAYATRAARCC;min_overlap=7...TGRTTYTTYGGCCACCCAGAAGTCTA;min_overlap=7" --error-rate 0.1 --times 2 --revcom --action trim --minimum-length 100 --maximum-length 500 --cores 10 --output barcodeXX.trim.fastq --untrimmed-output barcodeXX.untrim.fastq --info-file barcodeXX.trim.info ../1-Mapping/barcodeXX.fastq > barcodeXX.trim.log
 ```
 ## Quality control and merge
 Run per sample, then merge all samples.
 ```
+cd ../3-QC-merge
 # Quality filtering
-seqkit seq --min-qual 9 barcodeXX.trim.fastq > barcodeXX.trim.q9.fastq
+seqkit seq --min-qual 9 ../2-Trimming/barcodeXX.trim.fastq > barcodeXX.trim.q9.fastq
 
 # Statistics
 seqkit stats --all barcodeXX.fastq > barcode.stats
@@ -77,17 +86,20 @@ seqkit fx2tab barcodeXX.trim.q9.fastq | awk -F"\t" -v barcode="$barcode" '{print
 
 # Merge all samples
 cat *.trim.q9.name.fastq > merge.trim.q9.name.fastq
+seqkit stats --all --tabular merge.trim.q9.name.fastq > merge.trim.q9.name.stats
 
 # QC plots
 NanoPlot
 ```
 ## Cluster reads from all samples
 ```
+cd ../4-cluster
+
 # Output directories
 mkdir -p clusters99 clusters99_singletons clusters99_centroids clusters99_subreads clusters99_medaka
 
 # Clustering
-vsearch --cluster_fast merge.trim.q9.name.fastq --id 0.9 --strand both --threads 20 --clusters clusters99/cluster --centroids merge.centroids.fasta
+vsearch --cluster_fast ../3-QC-merge/merge.trim.q9.name.fastq --id 0.9 --strand both --threads 20 --clusters clusters99/cluster --centroids merge.centroids.fasta
 
 # Cluster summary
 for file in clusters99/cluster*
@@ -168,12 +180,14 @@ vsearch --uchime_denovo medaka_consensus_sortsize.fasta --nonchimeras medaka_con
 ```
 ## Taxonomic classification
 ```
+cd ../5-blast
 # BLAST
-blastn -query clusters99_medaka_consensus_sortsize_nochimera.fasta -db COInr_Vert_blast -out clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6 -perc_identity 70 -outfmt "6 qseqid sseqid pident length mismatch gapopen qstart qend sstart send evalue bitscore qcovhsp" -num_threads 10 -max_hsps 10 -num_alignments 10
+blastn -query ../4-cluster/clusters99_medaka_consensus_sortsize_nochimera.fasta -db COInr_Vert_blast -out clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6 -perc_identity 70 -outfmt "6 qseqid sseqid pident length mismatch gapopen qstart qend sstart send evalue bitscore qcovhsp" -num_threads 10 -max_hsps 10 -num_alignments 10
 
 # If filtering by coverage
 awk '$13 > 70' clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6 | cut -f1-12 > clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_7070_10aln.blastn6
 
+cd ../6-LCA
 # Create taxid map (for custom DBs)
 awk 'NF>=2 {print $1 "\t" $2}' COInr_Vert.tsv > COInr_Vert_seqid2taxid.map.tab
 
@@ -181,7 +195,7 @@ awk 'NF>=2 {print $1 "\t" $2}' COInr_Vert.tsv > COInr_Vert_seqid2taxid.map.tab
 basta create_db COInr_Vert_seqid2taxid.map.tab COInr_Vert_seqid2taxid_mapping.db 0 1
 
 # Run BASTA
-basta sequence -l 150 -i 90 -b True -p 90 clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_7070_10aln.blastn6 clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta COInr_Vert_seqid2taxid
+basta sequence -l 150 -i 90 -b True -p 90 ../5-blast/clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_7070_10aln.blastn6 clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta COInr_Vert_seqid2taxid
 ```
 ## Cluster barcode counts and taxonomic summary
 Attach taxonomic classification to barcode counts.
@@ -196,21 +210,22 @@ do
 
   # Print combined result
   printf "$line\t$match\n"
-done < clusters99_data_nosingle_sort_counts.txt > clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta.counts
+done < ../4-cluster/clusters99_data_nosingle_sort_counts.txt > clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta.counts
 
 awk 'NF--' clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta.counts | sed 's/ /\t/g' > clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta.counts2
 
 while read line
 do
   # Sum counts across samples for this taxon
-  a=$(grep -w $line clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta.counts2 | cut -f3-33 | numsum -c)
+  a=$(grep -w $line clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta.counts2 | cut -f3-33 | numsum -c)
 
   # Output summed counts with taxon name
   printf "$a\t$line\n"
-done < <(clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta | cut -f2 | sort | uniq) > clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_0070_10aln.blastn6.basta.counts2.taxa
+done < <(clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta | cut -f2 | sort | uniq) > clusters99_medaka_consensus_sortsize_nochimera.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta.counts2.taxa
 ```
 ## For singleton
 ```
+cd ../4-cluster
 for file in $(ls clusters99_singletons/)
 do
   cat clusters99_singletons/$file >> clusters99_singletons.fasta
@@ -223,18 +238,20 @@ do
  echo $b | grep -v -f - ../sample_names.txt | sed "1 i $b\t1" | sort -k1,1 | cut -f2 | csvtk -t transpose | sed "s/^/$file\t$a\t/"
 done < <(grep ">" clusters99_singletons.fasta | sed 's/>//') > clusters99_singletons_counts.txt
 
-blastn -query clusters99_singletons.fasta -db COInr_Vert_blast -out clusters99_singletons.fasta_COInr_Vert_blast_0070_10aln.blastn6 -perc_identity 70 -outfmt "6 qseqid sseqid pident length mismatch gapopen qstart qend sstart send evalue bitscore qcovhsp" -num_threads 10 -max_hsps 10 -num_alignments 10
+cd ../5-blast
+blastn -query ../4-cluster/clusters99_singletons.fasta -db COInr_Vert_blast -out clusters99_singletons.fasta_COInr_Vert_blast_0070_10aln.blastn6 -perc_identity 70 -outfmt "6 qseqid sseqid pident length mismatch gapopen qstart qend sstart send evalue bitscore qcovhsp" -num_threads 10 -max_hsps 10 -num_alignments 10
 
 awk '$13 > 70' clusters99_singletons.fasta_COInr_Vert_blast_0070_10aln.blastn6 | cut -f1-12 > clusters99_singletons.fasta_COInr_Vert_blast_7070_10aln.blastn6
 
-basta sequence -l 150 -i 90 -b True -p 90 clusters99_singletons.fasta_COInr_Vert_blast_7070_10aln.blastn6 clusters99_singletons.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta COInr_Vert_seqid2taxid
+cd ../6-LCA
+basta sequence -l 150 -i 90 -b True -p 90 ../5-blast/clusters99_singletons.fasta_COInr_Vert_blast_7070_10aln.blastn6 clusters99_singletons.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta COInr_Vert_seqid2taxid
 
 while read line
 do
   barcode=$(echo $line | cut -d' ' -f2)
   match=$(grep -w $barcode clusters99_singletons.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta)
   printf "$line\t$match\n"
-done < clusters99_singletons_counts.txt > clusters99_singletons.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta.counts
+done < ../4-cluster/clusters99_singletons_counts.txt > clusters99_singletons.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta.counts
 
 awk 'NF--' clusters99_singletons.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta.counts | sed 's/ /\t/g' > clusters99_singletons.fasta_COInr_Vert_blast_7070_10aln.blastn6.basta.counts2
 
